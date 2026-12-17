@@ -4,17 +4,24 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.annotation.VisibleForTesting
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.ViewModelProvider
 
 /**
  * APIパラメータとなるクエリ文字列を受け取れる Fragment
  */
 class SearchFragment : Fragment() {
 
-    private val viewModel: SearchViewModel by viewModels()
+    @VisibleForTesting
+    internal var viewModelFactory: ViewModelProvider.Factory? = null
+
+    private val viewModel: SearchViewModel by viewModels {
+        viewModelFactory ?: defaultViewModelProviderFactory
+    }
 
     companion object {
         private const val ARG_QUERY = "query"

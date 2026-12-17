@@ -44,9 +44,11 @@ sealed interface SearchUiState {
 /**
  * 検索処理・画面状態の管理
  */
-class SearchViewModel : ViewModel() {
+class SearchViewModel(
+    private val repository: GitHubRepository
+) : ViewModel() {
 
-    private val repository = GitHubRepository()
+    constructor() : this(GitHubRepository())
 
     private val _uiState =
         MutableStateFlow<SearchUiState>(SearchUiState.Idle)
