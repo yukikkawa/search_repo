@@ -72,8 +72,6 @@ private fun LoadingContent() {
 @Composable
 private fun SuccessContent(repositories: List<RepositoryItem>) {
     Column {
-        Text("検索結果：${repositories.size}件")
-
         LazyColumn {
             items(
                 items = repositories,

@@ -8,17 +8,4 @@ import com.google.gson.annotations.SerializedName
 data class RepositoryItem(
     val id: Long,
     val name: String,
-
-    @SerializedName("full_name")
-    val fullName: String,
-
-    @SerializedName("html_url")
-    val htmlUrl: String,
-
-    val description: String?,
-
-    @SerializedName("stargazers_count")
-    val stargazersCount: Int,
-
-    val language: String?
 )

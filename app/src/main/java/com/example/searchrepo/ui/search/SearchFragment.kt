@@ -8,7 +8,6 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
-import com.example.searchrepo.ui.search.SearchViewModel
 
 /**
  * APIパラメータとなるクエリ文字列を受け取れる Fragment
