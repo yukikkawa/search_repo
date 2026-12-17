@@ -7,11 +7,15 @@ import android.view.ViewGroup
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.viewModels
+import com.example.searchrepo.ui.search.SearchViewModel
 
 /**
  * APIパラメータとなるクエリ文字列を受け取れる Fragment
  */
 class SearchFragment : Fragment() {
+
+    private val viewModel: SearchViewModel by viewModels()
 
     companion object {
         private const val ARG_QUERY = "query"
@@ -34,15 +38,20 @@ class SearchFragment : Fragment() {
         // Fragment に渡された引数を取得する
         val query = requireArguments().getString(ARG_QUERY).orEmpty()
 
-        // ComposeView を返し Compose の画面を表示する
+        // ComposeView を生成する
         return ComposeView(requireContext()).apply {
+
+            // Compose のライフサイクルを設定する
             setViewCompositionStrategy(
                 ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
             )
 
-            // query を SearchScreen に渡す
+            // Compose の画面を設定する
             setContent {
-                SearchScreen(query = query)
+                SearchScreen(
+                    query = query,
+                    viewModel = viewModel
+                )
             }
         }
     }
