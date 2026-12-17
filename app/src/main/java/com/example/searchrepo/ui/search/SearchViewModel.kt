@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.searchrepo.data.GitHubRepository
 import com.example.searchrepo.data.model.RepositoryItem
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -42,18 +45,24 @@ class SearchViewModel : ViewModel() {
 
     private val repository = GitHubRepository()
 
-    var uiState: SearchUiState = SearchUiState.Idle
-        private set
+    private val _uiState =
+        MutableStateFlow<SearchUiState>(SearchUiState.Idle)
+
+    val uiState: StateFlow<SearchUiState> =
+        _uiState.asStateFlow()
 
     fun search(query: String) {
         viewModelScope.launch {
-            uiState = SearchUiState.Loading
+            _uiState.value = SearchUiState.Loading
 
             try {
                 val response = repository.searchRepositories(query)
-                uiState = SearchUiState.Success(response.items)
+
+                _uiState.value =
+                    SearchUiState.Success(response.items)
+
             } catch (e: Exception) {
-                uiState = SearchUiState.Error(
+                _uiState.value = SearchUiState.Error(
                     e.message ?: "検索に失敗しました"
                 )
             }
