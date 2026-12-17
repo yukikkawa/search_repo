@@ -56,8 +56,8 @@ class SearchViewModel : ViewModel() {
     private var currentQuery: String? = null
     private var searchJob: Job? = null
 
-    fun search(query: String, forceRefresh: Boolean = false) {
-        val normalizedQuery = query.trim()
+    fun search(query: String?, forceRefresh: Boolean = false) {
+        val normalizedQuery = query?.trim()
 
         // 画面回転などで同一クエリの再検索が要求された場合は二重通信を防ぐ
         if (!forceRefresh && currentQuery == normalizedQuery && _uiState.value !is SearchUiState.Idle) {
@@ -66,6 +66,12 @@ class SearchViewModel : ViewModel() {
 
         currentQuery = normalizedQuery
         searchJob?.cancel()
+
+        // 引数未設定時はAPI通信を行わずエラー状態にする
+        if (normalizedQuery == null) {
+            _uiState.value = SearchUiState.Error("検索キーワードが指定されていません")
+            return
+        }
 
         // 空または空白のみのクエリはAPIエラー(422)になるため通信を行わない
         if (normalizedQuery.isEmpty()) {

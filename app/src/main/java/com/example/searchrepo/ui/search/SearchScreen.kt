@@ -19,7 +19,7 @@ import com.example.searchrepo.data.model.RepositoryItem
  * @param viewModel ViewModel
  */
 fun SearchScreen(
-    query: String,
+    query: String?,
     viewModel: SearchViewModel
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -42,9 +42,10 @@ fun SearchScreen(
 }
 
 @Composable
-private fun SearchHeader(query: String) {
+private fun SearchHeader(query: String?) {
+    val displayQuery = query ?: "未設定"
     Text(
-        text = "検索キーワード：$query",
+        text = "検索キーワード：$displayQuery",
         style = MaterialTheme.typography.titleLarge
     )
 }
