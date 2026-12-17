@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.searchrepo.data.GitHubRepository
 import com.example.searchrepo.data.model.RepositoryItem
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,8 +53,18 @@ class SearchViewModel : ViewModel() {
     val uiState: StateFlow<SearchUiState> =
         _uiState.asStateFlow()
 
-    fun search(query: String) {
-        viewModelScope.launch {
+    private var currentQuery: String? = null
+    private var searchJob: Job? = null
+
+    fun search(query: String, forceRefresh: Boolean = false) {
+        // 画面回転などで同一クエリの再検索が要求された場合は二重通信を防ぐ
+        if (!forceRefresh && currentQuery == query && _uiState.value !is SearchUiState.Idle) {
+            return
+        }
+
+        currentQuery = query
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
             _uiState.value = SearchUiState.Loading
 
             try {
@@ -61,6 +73,8 @@ class SearchViewModel : ViewModel() {
                 _uiState.value =
                     SearchUiState.Success(response.items)
 
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _uiState.value = SearchUiState.Error(
                     e.message ?: "検索に失敗しました"
