@@ -12,5 +12,5 @@ data class SearchRepositoriesResponse(
     @SerializedName("incomplete_results")
     val incompleteResults: Boolean,
 
-    val items: List<GitHubRepository>
+    val items: List<RepositoryItem>
 )

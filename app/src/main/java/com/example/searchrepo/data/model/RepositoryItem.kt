@@ -5,7 +5,7 @@ import com.google.gson.annotations.SerializedName
 /**
  * GitHubリポジトリ1件のデータ
  */
-data class GitHubRepository(
+data class RepositoryItem(
     val id: Long,
     val name: String,
 
