@@ -57,18 +57,27 @@ class SearchViewModel : ViewModel() {
     private var searchJob: Job? = null
 
     fun search(query: String, forceRefresh: Boolean = false) {
+        val normalizedQuery = query.trim()
+
         // 画面回転などで同一クエリの再検索が要求された場合は二重通信を防ぐ
-        if (!forceRefresh && currentQuery == query && _uiState.value !is SearchUiState.Idle) {
+        if (!forceRefresh && currentQuery == normalizedQuery && _uiState.value !is SearchUiState.Idle) {
             return
         }
 
-        currentQuery = query
+        currentQuery = normalizedQuery
         searchJob?.cancel()
+
+        // 空または空白のみのクエリはAPIエラー(422)になるため通信を行わない
+        if (normalizedQuery.isEmpty()) {
+            _uiState.value = SearchUiState.Error("検索キーワードが空です")
+            return
+        }
+
         searchJob = viewModelScope.launch {
             _uiState.value = SearchUiState.Loading
 
             try {
-                val response = repository.searchRepositories(query)
+                val response = repository.searchRepositories(normalizedQuery)
 
                 _uiState.value =
                     SearchUiState.Success(response.items)

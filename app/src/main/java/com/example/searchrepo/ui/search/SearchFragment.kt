@@ -35,7 +35,7 @@ class SearchFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View {
         // Fragment に渡された引数を取得する
-        val query = requireArguments().getString(ARG_QUERY).orEmpty()
+        val query = arguments?.getString(ARG_QUERY).orEmpty()
 
         // ComposeView を生成する
         return ComposeView(requireContext()).apply {
