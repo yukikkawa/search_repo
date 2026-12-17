@@ -6,6 +6,7 @@ import com.example.searchrepo.data.GitHubRepository
 import com.example.searchrepo.data.model.RepositoryItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -91,6 +92,7 @@ class SearchViewModel : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                coroutineContext.ensureActive()
                 _uiState.value = SearchUiState.Error(
                     e.message ?: "検索に失敗しました"
                 )
