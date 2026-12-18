@@ -28,7 +28,7 @@ GitHub REST APIを利用したリポジトリ検索結果画面を一覧表示�
 
 ### 1. ユニットテスト（`SearchViewModelTest`）
 
-対象: `app/src/test/java/com/example/searchrepo/ui/search/SearchViewModelTest.kt`（11件）
+対象: `app/src/test/java/com/example/searchrepo/ui/search/SearchViewModelTest.kt`（15件）
 
 | テストメソッド | テスト内容 | 受け入れ条件 |
 | --- | --- | --- |
@@ -43,6 +43,10 @@ GitHub REST APIを利用したリポジトリ検索結果画面を一覧表示�
 | `search_newQueryWhileLoading_cancelsPreviousRequestWithoutError` | `Loading` 中の別クエリ切り替えを確認 | 先行ジョブがキャンセルされて `Error` に上書きされず、後続クエリの `Success` になること |
 | `search_emptyResults_updatesStateWithEmptyList` | API から検索結果 0 件（空リスト）が返却された場合を確認 | `uiState` が `SearchUiState.Success(emptyList())` になること |
 | `search_apiFailureWithNullMessage_setsDefaultErrorMessage` | 例外メッセージが `null` の API 例外発生時を確認 | フォールバック文言 `Error("検索に失敗しました")` になること |
+| `search_urlAndQueryParameterInjection_isSafelyEncodedAsSingleQueryParam` | URL・クエリパラメータインジェクションやパストラバーサルを含む文字列を検索クエリに指定 | エンドポイントのパスが維持され、追加パラメータやフラグメントが注入されず、入力全体が `q` の値として安全にエンコードされること |
+| `search_crlfHeaderInjection_isBlockedWithoutApiCall` | CRLF（改行）を含む入力によるHTTPヘッダインジェクションを確認 | API通信前に入力が拒否され、所定のエラー状態になること |
+| `search_sqlAndXssInjectionPayloads_areHandledAsLiteralStringsWithoutCrash` | SQLインジェクション・XSSを想定した文字列を検索クエリに指定 | 不正なコマンド実行やクラッシュが発生せず、文字列として扱われ、同一クエリの重複通信も抑止されること |
+| `search_nullByteAndControlCharInjection_isBlockedWithoutApiCall` | NULLバイトや制御文字を含む入力を確認 | API通信前に入力が拒否され、所定のエラー状態になること |
 
 ### 2. Compose UI テスト（`SearchScreenTest`）
 
