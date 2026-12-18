@@ -82,6 +82,12 @@ class SearchViewModel(
             return
         }
 
+        // 制御文字（CRLF・NULLバイト等）を含むクエリはインジェクション対策として拒否する
+        if (normalizedQuery.any { it.isISOControl() }) {
+            _uiState.value = SearchUiState.Error("検索キーワードに不正な文字が含まれています")
+            return
+        }
+
         searchJob = viewModelScope.launch {
             _uiState.value = SearchUiState.Loading
 

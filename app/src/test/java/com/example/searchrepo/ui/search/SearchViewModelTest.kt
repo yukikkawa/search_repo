@@ -13,11 +13,23 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import java.util.concurrent.AbstractExecutorService
+import java.util.concurrent.TimeUnit
+import okhttp3.Dispatcher
+import okhttp3.MediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
 
 /**
  * [SearchViewModel] の検索処理・状態遷移・異常系制御を検証するユニットテスト
@@ -299,6 +311,161 @@ class SearchViewModelTest {
         advanceUntilIdle()
 
         assertEquals(SearchUiState.Error("検索に失敗しました"), viewModel.uiState.value)
+    }
+
+    /**
+     * テスト内容: URL / クエリパラメータインジェクションやパストラバーサルを含む文字列を search() に渡す。
+     * 受け入れ条件:
+     * - エンドポイントのパスが "/search/repositories" から改ざんされないこと。
+     * - 追加のクエリパラメータ（per_page / sort）や URL フラグメント（#fragment）が注入されず、q のみとして URL エンコードされること。
+     * - 例外でクラッシュせず SearchUiState.Success に遷移すること。
+     */
+    @Test
+    fun search_urlAndQueryParameterInjection_isSafelyEncodedAsSingleQueryParam() =
+        runTest(testDispatcher) {
+            val capturedRequests = mutableListOf<Request>()
+            val api = createCapturingGitHubApi(capturedRequests)
+            val viewModel = SearchViewModel(GitHubRepository(api))
+            val payloads = listOf(
+                "Android&per_page=100&sort=stars#fragment",
+                "../../users/octocat?admin=true"
+            )
+
+            for (payload in payloads) {
+                viewModel.search(payload)
+                advanceUntilIdle()
+
+                val request = capturedRequests.last()
+                assertEquals("/search/repositories", request.url().encodedPath())
+                assertEquals(setOf("q"), request.url().queryParameterNames())
+                assertEquals(payload, request.url().queryParameter("q"))
+                assertNull(request.url().fragment())
+                assertEquals(SearchUiState.Success(emptyList()), viewModel.uiState.value)
+            }
+        }
+
+    /**
+     * テスト内容: HTTP ヘッダインジェクション（CRLF インジェクション）を狙った改行入り文字列を search() に渡す。
+     * 受け入れ条件:
+     * - 制御文字（\r / \n）を含む入力は API 通信前に拒否され、API 呼び出しが行われないこと。
+     * - uiState が SearchUiState.Error("検索キーワードに不正な文字が含まれています") になること。
+     */
+    @Test
+    fun search_crlfHeaderInjection_isBlockedWithoutApiCall() = runTest(testDispatcher) {
+        val capturedRequests = mutableListOf<Request>()
+        val api = createCapturingGitHubApi(capturedRequests)
+        val viewModel = SearchViewModel(GitHubRepository(api))
+        val payload = "Android\r\nX-Injected: malicious\r\nAuthorization: Bearer stolen"
+
+        viewModel.search(payload)
+        advanceUntilIdle()
+
+        assertTrue(capturedRequests.isEmpty())
+        assertEquals(
+            SearchUiState.Error("検索キーワードに不正な文字が含まれています"),
+            viewModel.uiState.value
+        )
+    }
+
+    /**
+     * テスト内容: SQL インジェクションや XSS ペイロードを search() に渡した際の挙動を確認する。
+     * 受け入れ条件:
+     * - 不正なコマンド実行やクラッシュを起こさず、通常の文字列リテラルとして API へ渡されること。
+     * - 同一ペイロードの再検索でも二重通信防止が正常に機能すること。
+     */
+    @Test
+    fun search_sqlAndXssInjectionPayloads_areHandledAsLiteralStringsWithoutCrash() =
+        runTest(testDispatcher) {
+            val items = listOf(RepositoryItem(id = 1L, name = "safe-repo"))
+            val fakeApi = FakeGitHubApi {
+                SearchRepositoriesResponse(
+                    totalCount = 1,
+                    incompleteResults = false,
+                    items = items
+                )
+            }
+            val viewModel = SearchViewModel(GitHubRepository(fakeApi))
+            val payloads = listOf(
+                "'; DROP TABLE repositories; --",
+                "\" OR \"1\"=\"1",
+                "<script>alert('xss')</script>"
+            )
+
+            for (payload in payloads) {
+                viewModel.search(payload)
+                advanceUntilIdle()
+
+                assertEquals(SearchUiState.Success(items), viewModel.uiState.value)
+
+                // 同一ペイロードの再呼び出し時は二重通信が抑止されることも確認する
+                val countBeforeRetry = fakeApi.requestedQueries.size
+                viewModel.search(payload)
+                advanceUntilIdle()
+                assertEquals(countBeforeRetry, fakeApi.requestedQueries.size)
+            }
+
+            assertEquals(payloads, fakeApi.requestedQueries)
+        }
+
+    /**
+     * テスト内容: NULL バイトを含む制御文字のみの入力や、NULL バイト混入クエリを search() に渡す。
+     * 受け入れ条件:
+     * - 制御文字対策により API 通信が一切行われないこと。
+     * - uiState が SearchUiState.Error("検索キーワードに不正な文字が含まれています") になること。
+     */
+    @Test
+    fun search_nullByteAndControlCharInjection_isBlockedWithoutApiCall() =
+        runTest(testDispatcher) {
+            val fakeApi = FakeGitHubApi()
+            val viewModel = SearchViewModel(GitHubRepository(fakeApi))
+            val payloads = listOf(
+                "\r\n\t\u0000 ",
+                "Android\u0000evil"
+            )
+
+            for (payload in payloads) {
+                viewModel.search(payload)
+                advanceUntilIdle()
+
+                assertTrue(fakeApi.requestedQueries.isEmpty())
+                assertEquals(
+                    SearchUiState.Error("検索キーワードに不正な文字が含まれています"),
+                    viewModel.uiState.value
+                )
+            }
+        }
+
+    private fun createCapturingGitHubApi(capturedRequests: MutableList<Request>): GitHubApi {
+        val emptyJson = """{"total_count":0,"incomplete_results":false,"items":[]}"""
+        val directExecutor = object : AbstractExecutorService() {
+            override fun shutdown() = Unit
+            override fun shutdownNow(): List<Runnable> = emptyList()
+            override fun isShutdown(): Boolean = false
+            override fun isTerminated(): Boolean = false
+            override fun awaitTermination(timeout: Long, unit: TimeUnit): Boolean = true
+            override fun execute(command: Runnable) = command.run()
+        }
+        val client = OkHttpClient.Builder()
+            .dispatcher(Dispatcher(directExecutor))
+            .addInterceptor { chain ->
+                val request = chain.request()
+                capturedRequests.add(request)
+                Response.Builder()
+                    .request(request)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(ResponseBody.create(MediaType.get("application/json"), emptyJson))
+                    .build()
+            }
+            .build()
+
+        return Retrofit.Builder()
+            .baseUrl("https://api.github.com/")
+            .client(client)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(GitHubApi::class.java)
     }
 
     private class FakeGitHubApi(
