@@ -24,7 +24,7 @@ GitHub REST APIを利用したリポジトリ検索結果画面を一覧表示�
 
 ## テスト要件
 
-外部ネットワーク（GitHub API）に依存せず決定的に検証するため、`GitHubApi` を差し替え可能なフェイク実装（`FakeGitHubApi`）を用いて ViewModel・Compose UI・Fragment をテストしています。
+外部ネットワーク（GitHub API）に依存せず決定的に検証するため、`GitHubApi` を差し替え可能なフェイク実装（`FakeGitHubApi`）を用いて ViewModel・Compose UI・Fragment・Activity をテストしています。
 
 ### 1. ユニットテスト（`SearchViewModelTest`）
 
@@ -69,6 +69,16 @@ GitHub REST APIを利用したリポジトリ検索結果画面を一覧表示�
 | --- | --- | --- |
 | `newInstance_withAndroidQuery_displaysResultsAndSkipsDuplicateRequestOnRecreate` | `SearchFragment.newInstance("Android")` で起動し、`recreate()`（画面回転相当）を実行 | 引数 `"Android"` が取り出されて画面と検索結果が表示され、`recreate()` 後も二重通信せず表示が維持されること（API 呼び出し 1 回） |
 | `launchWithoutArguments_displaysUnsetHeaderAndErrorWithoutCallingApi` | 引数なし（`fragmentArgs = null`）で `SearchFragment` を起動 | クラッシュせず API 通信も行われず、`"検索キーワード：未設定"` と `"エラー：検索キーワードが指定されていません"` が表示されること |
+
+### 4. Activity 結合テスト（`MainActivityTest`）
+
+対象: `app/src/androidTest/java/com/example/searchrepo/MainActivityTest.kt`（1件）
+
+| テストメソッド | テスト内容 | 受け入れ条件 |
+| --- | --- | --- |
+| `launch_displaysSearchResultsAndSkipsDuplicateRequestOnRecreate` | テスト用 `TestMainActivity` から実際の `MainActivity` の起動処理を通し、Fragment の生成・表示と Activity の再生成を確認 | `MainActivity` 起動時に `SearchFragment` へ検索キーワード `"Android"` が渡され、Fake API の検索結果（`okhttp`、`retrofit`）が表示されること。Activity 再生成後も表示が維持され、API の二重通信が発生しないこと（呼び出し 1 回） |
+
+`TestMainActivity` は `app/src/debug/java/com/example/searchrepo/` に配置し、`app/src/debug/AndroidManifest.xml` に登録します。これにより、テスト対象アプリと同じプロセスでテスト用 Activity を起動します。GitHub API への実通信は行わず、`FakeGitHubApi` を使用します。
 
 ### テスト実行コマンド
 
